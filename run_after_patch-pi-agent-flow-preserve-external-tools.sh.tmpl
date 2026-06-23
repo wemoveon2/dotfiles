@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# pi-agent-flow manages the root active tool set, but it must not erase tools
+# registered/activated by other extensions (notably pi-mcp-extension). Keep this
+# patch local to the machine; it contains no credentials.
+file="$HOME/.pi/agent/npm/node_modules/pi-agent-flow/dist/index.js"
+[[ -f "$file" ]] || exit 0
+
+python3 - "$file" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+text = p.read_text()
+if 'setActiveToolsPreservingExternal' not in text:
+    anchor = '''function makeFlowDetailsFactory(projectFlowsDir, sharedContext) {\n    return (results) => ({\n        mode: "flow",\n        flowStyle: "fork",\n        projectAgentsDir: projectFlowsDir,\n        results,\n        sharedContext,\n    });\n}\n'''
+    insert = '''const FLOW_MANAGED_TOOL_NAMES = new Set([\n    "read", "write", "edit", "batch", "bash", "batch_read", "batch_bash_poll", "flow", "trace", "ask_user",\n]);\nfunction isFlowManagedToolName(name) {\n    return FLOW_MANAGED_TOOL_NAMES.has(name);\n}\nfunction setActiveToolsPreservingExternal(pi, toolNames) {\n    const currentActive = typeof pi.getActiveTools === "function" ? pi.getActiveTools() : [];\n    const externalActive = currentActive.filter((name) => !isFlowManagedToolName(name));\n    pi.setActiveTools(Array.from(new Set([...externalActive, ...toolNames])));\n}\n'''
+    if anchor not in text:
+        raise SystemExit('pi-agent-flow patch anchor not found')
+    text = text.replace(anchor, insert + anchor)
+text = text.replace('pi.setActiveTools(computeActiveTools(resolved.toolOptimize, resolved.traceEnabled, resolved.batchReadEnabled));', 'setActiveToolsPreservingExternal(pi, computeActiveTools(resolved.toolOptimize, resolved.traceEnabled, resolved.batchReadEnabled));')
+text = text.replace('pi.setActiveTools(skipTools);', 'setActiveToolsPreservingExternal(pi, skipTools);')
+p.write_text(text)
+PY
