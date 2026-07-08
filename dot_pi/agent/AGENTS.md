@@ -11,12 +11,27 @@
 - When work exceeds roughly 20 minutes, or after 2 related tool/process failures, stop and provide a concise checkpoint: current status, files changed, validations run, and remaining options.
 - Ask before continuing unless the user explicitly requested exhaustive/autonomous completion.
 
+
+## Urgent production/debugging fast path
+
+- When the user is blocked in Slack/incident response, production debugging, or asks to confirm a MR/diff before replying publicly, prioritize one direct discriminating observation over broad exploration. Use bounded, path-scoped commands or structured live-state reads first.
+- Avoid subagents, broad CodeGraph scans, repo-wide `git show --stat`, unbounded diffs, or long-running searches unless the direct check is unavailable or the user explicitly asks for deeper investigation.
+- For MR/diff confirmation, fetch/inspect only the relevant MR refs and paths with strict timeouts; if merge-base/history is ambiguous, say so and switch to the single commit or explicitly relevant file rather than dumping whole-repo output.
+- For Kubernetes/Argo/Helm issues, parse live objects as structured data and compare the exact fields the chart/controller validates (for example root values vs nested `engine_config`). Do not claim a config fix until the live rendered values and validation path agree.
+- After two slow, failed, or low-signal tool attempts on an urgent task, stop retrying and give a concise checkpoint with what is known, what failed, and the fastest safe next check.
+- Treat agentmemory as local/non-portable; durable workflow corrections belong in this AGENTS.md and the dotfiles-managed copy.
+
 ## Context budget and tool output
 
 - Prefer targeted reads: use line ranges, headings, section queries, symbol-specific tools, or concise searches before full-file/full-doc reads.
 - Do not pull full fetched pages, full command logs, or broad trace/flow evidence into context unless the user explicitly asks.
 - If a tool result is likely to exceed roughly 20k characters, save raw output to `/tmp` or a project log and read only the relevant excerpt.
 - For trace/flow/subagent work, request concise findings and evidence IDs instead of full transcripts unless full evidence is needed.
+
+## Subagent dispatch
+
+- Available custom subagents include `scout`, `audit`, `craft`, and `reviewer`; use the `subagent` tool for those names when isolated context is useful.
+- Do not pass bundled `flow` type names to `subagent` unless matching `.md` agents exist. If an agent is unavailable, use an available agent or continue with targeted manual research instead of retrying unavailable names.
 
 ## Documentation and logs
 
