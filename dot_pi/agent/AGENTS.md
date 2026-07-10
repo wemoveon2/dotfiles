@@ -14,10 +14,13 @@
 
 ## Urgent production/debugging fast path
 
-- When the user is blocked in Slack/incident response, production debugging, or asks to confirm a MR/diff before replying publicly, prioritize one direct discriminating observation over broad exploration. Use bounded, path-scoped commands or structured live-state reads first.
+- When the user is blocked in incident response, production debugging, or asks to confirm a MR/diff before replying publicly, prioritize one direct discriminating observation over broad exploration. Use bounded, path-scoped commands or structured live-state reads first.
 - Avoid subagents, broad CodeGraph scans, repo-wide `git show --stat`, unbounded diffs, or long-running searches unless the direct check is unavailable or the user explicitly asks for deeper investigation.
 - For MR/diff confirmation, fetch/inspect only the relevant MR refs and paths with strict timeouts; if merge-base/history is ambiguous, say so and switch to the single commit or explicitly relevant file rather than dumping whole-repo output.
 - For Kubernetes/Argo/Helm issues, parse live objects as structured data and compare the exact fields the chart/controller validates (for example root values vs nested `engine_config`). Do not claim a config fix until the live rendered values and validation path agree.
+- For production incident root-cause analysis, start with a causal frame: symptom, impact window, candidate causes, discriminating evidence needed, and assumptions to verify. Do not name a root cause until the discriminating evidence is observed directly from Grafana/first-party telemetry, live structured state, or authoritative docs.
+- Before naming root cause in production debugging, build a minimal timeline across controller/Argo creation, pod scheduling, image pull, container start, model/weight loading, readiness, and errors; label each item as observation vs inference, and clearly separate primary cause, contributing factors, and mitigations.
+- Treat code/config findings as hypotheses or contributing factors until tied to the incident timeline. If evidence is missing, say the RCA is provisional/blocked and state the exact observation needed next.
 - After two slow, failed, or low-signal tool attempts on an urgent task, stop retrying and give a concise checkpoint with what is known, what failed, and the fastest safe next check.
 - Treat agentmemory as local/non-portable; durable workflow corrections belong in this AGENTS.md and the dotfiles-managed copy.
 
