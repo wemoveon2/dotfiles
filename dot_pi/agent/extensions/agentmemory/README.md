@@ -43,6 +43,8 @@ If you place it under `~/.pi/agent/extensions/agentmemory/`, pi will also auto-d
 - `memory_health` — confirm the shared memory server is reachable
 - `memory_search` — search prior decisions, bugs, workflows, and preferences
 - `memory_save` — write durable facts back to long-term memory
+- `memory_update` — supersede a known-wrong durable memory by exact ID with corrected content
+- `memory_delete` — permanently delete a durable memory by exact ID through the audited governance endpoint; requires `confirmId` to match `id`
 - `memory_sessions` — list recent sessions or inspect observations for a session
 - `memory_file_context` — retrieve prior observations about specific files
 - `memory_timeline` — view chronological observations around a date/keyword anchor

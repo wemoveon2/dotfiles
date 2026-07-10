@@ -67,6 +67,19 @@ type AgentMemoryLesson = {
   createdAt?: string;
 };
 
+type AgentMemoryMutationResponse = {
+  success?: boolean;
+  error?: string;
+  deleted?: number;
+  total?: number;
+  previousId?: string;
+  memory?: {
+    id?: string;
+    title?: string;
+    content?: string;
+  };
+};
+
 type HttpMethod = "GET" | "POST" | "DELETE";
 
 const DEFAULT_URL = process.env.AGENTMEMORY_URL || "http://localhost:3111";
@@ -343,6 +356,7 @@ const TOOL_GUIDANCE = [
   "agentmemory is available for cross-session memory.",
   "Use memory_search to recall prior decisions, preferences, bugs, and workflows.",
   "Use memory_save when you discover durable facts worth remembering beyond this session.",
+  "Use memory_update or memory_delete only to correct or remove known-wrong durable memories; both require exact memory IDs, and deletion is permanent but audited.",
   "Use the session/profile/file/timeline/lesson/provenance memory tools only when they add task-relevant context.",
 ].join(" ");
 
@@ -784,6 +798,77 @@ export default function agentmemoryExtension(pi: ExtensionAPI) {
       }
       return {
         content: [{ type: "text", text: `Saved memory (${params.type || "fact"}): ${params.content}` }],
+        details: result,
+      };
+    },
+  });
+
+  pi.registerTool({
+    name: "memory_update",
+    label: "Memory Update",
+    description: "Update a durable agentmemory memory by exact ID by superseding it with corrected content",
+    parameters: Type.Object({
+      id: Type.String({ description: "Exact memory ID to update, e.g. mem_..." }),
+      content: Type.String({ description: "Replacement memory content" }),
+      title: Type.Optional(Type.String({ description: "Optional replacement title" })),
+      reason: Type.Optional(Type.String({ description: "Optional reason for the correction" })),
+    }),
+    async execute(_toolCallId, params) {
+      const result = await trackedCall<AgentMemoryMutationResponse>("evolve", {
+        body: {
+          memoryId: params.id,
+          newContent: params.content,
+          ...(params.title ? { newTitle: params.title } : {}),
+          ...(params.reason ? { reason: params.reason } : {}),
+        },
+      });
+      if (!result || result.success === false) {
+        const error = result?.error ? `: ${result.error}` : ".";
+        return {
+          content: [{ type: "text", text: `Failed to update memory ${params.id}${error}` }],
+          details: result || { ok: false, id: params.id },
+        };
+      }
+      const newId = result.memory?.id || "unknown";
+      const previous = result.previousId || params.id;
+      return {
+        content: [{ type: "text", text: `Updated memory ${previous} -> ${newId}.` }],
+        details: result,
+      };
+    },
+  });
+
+  pi.registerTool({
+    name: "memory_delete",
+    label: "Memory Delete",
+    description: "Permanently delete a durable agentmemory memory by exact ID using the audited governance endpoint. Requires confirmId to exactly match id.",
+    parameters: Type.Object({
+      id: Type.String({ description: "Exact memory ID to permanently delete, e.g. mem_..." }),
+      confirmId: Type.String({ description: "Safety confirmation; must exactly equal id or no deletion is attempted" }),
+      reason: Type.Optional(Type.String({ description: "Reason recorded in the agentmemory audit trail" })),
+    }),
+    async execute(_toolCallId, params) {
+      if (params.confirmId !== params.id) {
+        return {
+          content: [{ type: "text", text: `Refusing to delete memory ${params.id}: confirmId must exactly match id.` }],
+          details: { ok: false, id: params.id, confirmed: false },
+        };
+      }
+      const result = await trackedCall<AgentMemoryMutationResponse>("governance/memories", {
+        method: "DELETE",
+        body: { memoryIds: [params.id], reason: params.reason || "pi memory_delete requested" },
+      });
+      if (!result || result.success === false) {
+        const error = result?.error ? `: ${result.error}` : ".";
+        return {
+          content: [{ type: "text", text: `Failed to delete memory ${params.id}${error}` }],
+          details: result || { ok: false, id: params.id, confirmed: true },
+        };
+      }
+      const deleted = typeof result.deleted === "number" ? result.deleted : 0;
+      const total = typeof result.total === "number" ? result.total : 1;
+      return {
+        content: [{ type: "text", text: `Deleted ${deleted}/${total} requested memory from agentmemory audit-backed governance store.` }],
         details: result,
       };
     },
