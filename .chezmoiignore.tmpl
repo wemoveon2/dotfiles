@@ -16,6 +16,14 @@ install.sh
 .pi/agent/git/**
 .pi/agent/agentmemory.log
 .pi/agent/agentmemory.pid
+.pi/agent/agentmemory-stats.json
+.pi/agent/grafana-mcp-token
+.pi/agent/mcp-auth
+.pi/agent/mcp-auth/**
+.pi/agent/*.bak*
+.pi/agent/settings.json.bak*
+.pi/agent/mcp.json.bak*
+.pi/agent/trust.json
 
 {{- /* VS Code config: apply OS-appropriate path, ignore the other. */}}
 {{ if ne .chezmoi.os "darwin" -}}

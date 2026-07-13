@@ -1,10 +1,25 @@
 {
-  "lastChangelogVersion": "0.79.0",
+  "lastChangelogVersion": "0.80.3",
   "defaultProvider": "openai-codex",
   "defaultModel": "gpt-5.5",
-  "defaultThinkingLevel": "high",
+  "defaultThinkingLevel": "xhigh",
   "extensions": [
-    "~/.pi/agent/extensions/agentmemory"
+    "~/.pi/agent/extensions/agentmemory",
+    "~/.pi/agent/extensions/answer.ts",
+    "~/.pi/agent/extensions/auto-review.ts",
+    "~/.pi/agent/extensions/claude-rules.ts",
+    "~/.pi/agent/extensions/codegraph-priority.ts",
+    "~/.pi/agent/extensions/codegraph.ts",
+    "~/.pi/agent/extensions/confluence",
+    "~/.pi/agent/extensions/git-checkpoint.ts",
+    "~/.pi/agent/extensions/permission-gate.ts",
+    "~/.pi/agent/extensions/plan-mode",
+    "~/.pi/agent/extensions/protected-paths.ts",
+    "~/.pi/agent/extensions/rtk.ts",
+    "~/.pi/agent/extensions/status-line.ts",
+    "~/.pi/agent/extensions/subagent",
+    "~/.pi/agent/extensions/todos.ts",
+    "~/.pi/agent/extensions/total-cost.ts"
   ],
   "skills": [
     "/Users/alanyu/work/claude/skills/retrospective-debugging"
@@ -13,5 +28,6 @@
     "npm:@diegopetrucci/pi-context-inspector",
     "npm:pi-mcp-extension",
     "npm:pi-agent-flow"
-  ]
+  ],
+  "theme": "dark"
 }

@@ -14,7 +14,7 @@
         "redirectUrl": "http://localhost:3118/callback",
         "scope": "search:read.public search:read.private channels:history groups:history mpim:history im:history channels:read groups:read mpim:read users:read users:read.email files:read"
       },
-      "lifecycle": "lazy"
+      "lifecycle": "eager"
     },
     "credentials": {
       "transport": "stdio",
@@ -25,6 +25,15 @@
       "transport": "stdio",
       "command": "/Users/alanyu/.pi/agent/mcp-atlassian/server.js",
       "lifecycle": "eager"
+    },
+    "grafana": {
+      "transport": "stdio",
+      "command": "/Users/alanyu/.pi/agent/bin/run-grafana-mcp",
+      "env": {
+        "GRAFANA_URL": "https://grafana.nebius.dev",
+        "GRAFANA_ORG_ID": "1",
+        "GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE": "/Users/alanyu/.pi/agent/grafana-mcp-token"
+      }
     }
   }
 }
