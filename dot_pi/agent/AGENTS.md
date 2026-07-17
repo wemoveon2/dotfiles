@@ -27,6 +27,7 @@
 ## Context budget and tool output
 
 - Prefer targeted reads: use line ranges, headings, section queries, symbol-specific tools, or concise searches before full-file/full-doc reads.
+- Search ladder: for broad or uncertain searches, first return filenames only (`rg l:true`, `limit<=50`, scoped path), then read targeted ranges. Do not run line-output searches over `$HOME`, `/Users/alanyu`, `/tmp` clones, or monorepo roots unless raw output is redirected to `/tmp` and only excerpts are returned.
 - Do not pull full fetched pages, full command logs, or broad trace/flow evidence into context unless the user explicitly asks.
 - If a tool result is likely to exceed roughly 20k characters, save raw output to `/tmp` or a project log and read only the relevant excerpt.
 - For trace/flow/subagent work, request concise findings and evidence IDs instead of full transcripts unless full evidence is needed.
