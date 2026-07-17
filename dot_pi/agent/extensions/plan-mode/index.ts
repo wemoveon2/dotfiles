@@ -38,7 +38,9 @@ function getTextContent(message: AssistantMessage): string {
 export default function planModeExtension(pi: ExtensionAPI): void {
 	let planModeEnabled = false;
 	let executionMode = false;
+	let policyOnlyMode = false;
 	let todoItems: TodoItem[] = [];
+	let lastCtx: ExtensionContext | undefined;
 
 	pi.registerFlag("plan", {
 		description: "Start in plan mode (read-only exploration)",
@@ -52,7 +54,7 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 			const completed = todoItems.filter((t) => t.completed).length;
 			ctx.ui.setStatus("plan-mode", ctx.ui.theme.fg("accent", `📋 ${completed}/${todoItems.length}`));
 		} else if (planModeEnabled) {
-			ctx.ui.setStatus("plan-mode", ctx.ui.theme.fg("warning", "⏸ plan"));
+			ctx.ui.setStatus("plan-mode", ctx.ui.theme.fg("warning", policyOnlyMode ? "⏸ plan:policy" : "⏸ plan"));
 		} else {
 			ctx.ui.setStatus("plan-mode", undefined);
 		}
@@ -73,19 +75,34 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 		}
 	}
 
-	function togglePlanMode(ctx: ExtensionContext): void {
-		planModeEnabled = !planModeEnabled;
+	function getStateSnapshot() {
+		return {
+			enabled: planModeEnabled,
+			executing: executionMode,
+			policyOnly: policyOnlyMode,
+			todos: todoItems.map((item) => ({ ...item })),
+		};
+	}
+
+	function setPlanMode(ctx: ExtensionContext | undefined, enabled: boolean, options: { silent?: boolean; policyOnly?: boolean } = {}): void {
+		planModeEnabled = enabled;
 		executionMode = false;
+		policyOnlyMode = enabled ? (options.policyOnly ?? false) : false;
 		todoItems = [];
 
 		if (planModeEnabled) {
 			pi.setActiveTools(PLAN_MODE_TOOLS);
-			ctx.ui.notify(`Plan mode enabled. Tools: ${PLAN_MODE_TOOLS.join(", ")}`);
+			if (!options.silent) ctx?.ui.notify(`Plan mode enabled. Tools: ${PLAN_MODE_TOOLS.join(", ")}`);
 		} else {
 			pi.setActiveTools(NORMAL_MODE_TOOLS);
-			ctx.ui.notify("Plan mode disabled. Full access restored.");
+			if (!options.silent) ctx?.ui.notify("Plan mode disabled. Full access restored.");
 		}
-		updateStatus(ctx);
+		if (ctx) updateStatus(ctx);
+		persistState();
+	}
+
+	function togglePlanMode(ctx: ExtensionContext): void {
+		setPlanMode(ctx, !planModeEnabled);
 	}
 
 	function persistState(): void {
@@ -93,6 +110,7 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 			enabled: planModeEnabled,
 			todos: todoItems,
 			executing: executionMode,
+			policyOnly: policyOnlyMode,
 		});
 	}
 
@@ -118,6 +136,22 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 		handler: async (ctx) => togglePlanMode(ctx),
 	});
 
+	// Narrow integration API for coordinator extensions such as dual-loop-mode.
+	// This keeps plan-mode's read-only tool policy and UI owned here instead of copied elsewhere.
+	pi.events.on("plan-mode:get", (payload?: { respond?: (state: ReturnType<typeof getStateSnapshot>) => void }) => {
+		payload?.respond?.(getStateSnapshot());
+	});
+
+	pi.events.on(
+		"plan-mode:set",
+		(payload?: { enabled?: boolean; ctx?: ExtensionContext; silent?: boolean; policyOnly?: boolean; respond?: (state: ReturnType<typeof getStateSnapshot>) => void }) => {
+			if (typeof payload?.enabled === "boolean") {
+				setPlanMode(payload.ctx ?? lastCtx, payload.enabled, { silent: payload.silent ?? true, policyOnly: payload.policyOnly });
+			}
+			payload?.respond?.(getStateSnapshot());
+		},
+	);
+
 	// Block destructive bash commands in plan mode
 	pi.on("tool_call", async (event) => {
 		if (!planModeEnabled || event.toolName !== "bash") return;
@@ -133,7 +167,7 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 
 	// Filter out stale plan mode context when not in plan mode
 	pi.on("context", async (event) => {
-		if (planModeEnabled) return;
+		if (planModeEnabled && !policyOnlyMode) return;
 
 		return {
 			messages: event.messages.filter((m) => {
@@ -158,6 +192,7 @@ export default function planModeExtension(pi: ExtensionAPI): void {
 	// Inject plan/execution context before agent starts
 	pi.on("before_agent_start", async () => {
 		if (planModeEnabled) {
+			if (policyOnlyMode) return undefined;
 			return {
 				message: {
 					customType: "plan-mode-context",
@@ -206,6 +241,7 @@ After completing a step, include a [DONE:n] tag in your response.`,
 
 	// Track progress after each turn
 	pi.on("turn_end", async (event, ctx) => {
+		lastCtx = ctx;
 		if (!executionMode || todoItems.length === 0) return;
 		if (!isAssistantMessage(event.message)) return;
 
@@ -218,6 +254,7 @@ After completing a step, include a [DONE:n] tag in your response.`,
 
 	// Handle plan completion and plan mode UI
 	pi.on("agent_end", async (event, ctx) => {
+		lastCtx = ctx;
 		// Check if execution is complete
 		if (executionMode && todoItems.length > 0) {
 			if (todoItems.every((t) => t.completed)) {
@@ -235,7 +272,7 @@ After completing a step, include a [DONE:n] tag in your response.`,
 			return;
 		}
 
-		if (!planModeEnabled || !ctx.hasUI) return;
+		if (!planModeEnabled || policyOnlyMode || !ctx.hasUI) return;
 
 		// Extract todos from last assistant message
 		const lastAssistant = [...event.messages].reverse().find(isAssistantMessage);
@@ -289,6 +326,7 @@ After completing a step, include a [DONE:n] tag in your response.`,
 
 	// Restore state on session start/resume
 	pi.on("session_start", async (_event, ctx) => {
+		lastCtx = ctx;
 		if (pi.getFlag("plan") === true) {
 			planModeEnabled = true;
 		}
@@ -298,12 +336,13 @@ After completing a step, include a [DONE:n] tag in your response.`,
 		// Restore persisted state
 		const planModeEntry = entries
 			.filter((e: { type: string; customType?: string }) => e.type === "custom" && e.customType === "plan-mode")
-			.pop() as { data?: { enabled: boolean; todos?: TodoItem[]; executing?: boolean } } | undefined;
+			.pop() as { data?: { enabled: boolean; todos?: TodoItem[]; executing?: boolean; policyOnly?: boolean } } | undefined;
 
 		if (planModeEntry?.data) {
 			planModeEnabled = planModeEntry.data.enabled ?? planModeEnabled;
 			todoItems = planModeEntry.data.todos ?? todoItems;
 			executionMode = planModeEntry.data.executing ?? executionMode;
+			policyOnlyMode = planModeEntry.data.policyOnly ?? policyOnlyMode;
 		}
 
 		// On resume: re-scan messages to rebuild completion state

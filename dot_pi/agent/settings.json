@@ -14,6 +14,7 @@
     "~/.pi/agent/extensions/git-checkpoint.ts",
     "~/.pi/agent/extensions/permission-gate.ts",
     "~/.pi/agent/extensions/plan-mode",
+    "~/.pi/agent/extensions/dual-loop-mode.ts",
     "~/.pi/agent/extensions/protected-paths.ts",
     "~/.pi/agent/extensions/rtk.ts",
     "~/.pi/agent/extensions/status-line.ts",
