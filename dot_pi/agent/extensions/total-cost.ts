@@ -13,6 +13,11 @@ type Totals = {
   files: number;
 };
 
+type UsageSummary = {
+  cost: number;
+  messages: number;
+};
+
 function sessionFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
 
@@ -35,6 +40,83 @@ function sessionFiles(dir: string): string[] {
   return out;
 }
 
+function finiteNumber(value: unknown): number | undefined {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function addUsage(totals: Totals, usage: UsageSummary) {
+  totals.cost += usage.cost;
+  totals.messages += usage.messages;
+}
+
+function assistantMessageUsage(message: AssistantMessage): UsageSummary | undefined {
+  const cost = finiteNumber(message.usage?.cost?.total);
+  if (cost === undefined) return undefined;
+
+  return { cost, messages: 1 };
+}
+
+function subagentDetailsUsage(details: unknown): UsageSummary {
+  const results = (details as { results?: unknown[] } | undefined)?.results;
+  if (!Array.isArray(results)) return { cost: 0, messages: 0 };
+
+  return results.reduce<UsageSummary>(
+    (total, result) => {
+      const usage = subagentResultUsage(result);
+      total.cost += usage.cost;
+      total.messages += usage.messages;
+      return total;
+    },
+    { cost: 0, messages: 0 },
+  );
+}
+
+function subagentResultUsage(result: unknown): UsageSummary {
+  const record = result as { usage?: Record<string, unknown>; messages?: unknown[] } | undefined;
+  let cost = finiteNumber(record?.usage?.cost);
+  let messages = finiteNumber(record?.usage?.turns);
+
+  if (cost === undefined && messages === undefined) {
+    cost = 0;
+    messages = 0;
+
+    for (const message of record?.messages ?? []) {
+      const messageRecord = message as { role?: string; usage?: { cost?: { total?: unknown } } };
+      if (messageRecord.role !== "assistant") continue;
+
+      const messageCost = finiteNumber(messageRecord.usage?.cost?.total);
+      if (messageCost !== undefined) {
+        cost += messageCost;
+        messages += 1;
+      }
+    }
+  }
+
+  cost ??= 0;
+  messages ??= cost > 0 ? 1 : 0;
+
+  for (const message of record?.messages ?? []) {
+    const messageRecord = message as { role?: string; toolName?: string; details?: unknown };
+    if (messageRecord.role !== "toolResult" || messageRecord.toolName !== "subagent") continue;
+
+    const nested = subagentDetailsUsage(messageRecord.details);
+    cost += nested.cost;
+    messages += nested.messages;
+  }
+
+  return { cost, messages };
+}
+
+function subagentToolResultUsage(message: unknown): UsageSummary | undefined {
+  const record = message as { role?: string; toolName?: string; details?: unknown };
+  if (record.role !== "toolResult" || record.toolName !== "subagent") return undefined;
+
+  const usage = subagentDetailsUsage(record.details);
+  if (usage.cost === 0 && usage.messages === 0) return undefined;
+  return usage;
+}
+
 function readPersistedTotals(): Totals {
   const totals: Totals = { cost: 0, messages: 0, files: 0 };
 
@@ -47,13 +129,16 @@ function readPersistedTotals(): Totals {
 
       try {
         const entry = JSON.parse(line);
-        if (entry.type !== "message" || entry.message?.role !== "assistant") continue;
+        if (entry.type !== "message") continue;
 
-        const cost = Number(entry.message.usage?.cost?.total ?? 0);
-        if (Number.isFinite(cost)) {
-          totals.cost += cost;
-          totals.messages++;
+        if (entry.message?.role === "assistant") {
+          const usage = assistantMessageUsage(entry.message as AssistantMessage);
+          if (usage) addUsage(totals, usage);
+          continue;
         }
+
+        const subagentUsage = subagentToolResultUsage(entry.message);
+        if (subagentUsage) addUsage(totals, subagentUsage);
       } catch {
         // Ignore partially-written/corrupt lines.
       }
@@ -86,13 +171,18 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("message_end", async (event, ctx) => {
-    if (event.message.role !== "assistant") return;
+    if (event.message.role === "assistant") {
+      const usage = assistantMessageUsage(event.message as AssistantMessage);
+      if (usage && usage.cost > 0) {
+        addUsage(totals, usage);
+        setStatus(ctx, totals);
+      }
+      return;
+    }
 
-    const message = event.message as AssistantMessage;
-    const cost = Number(message.usage?.cost?.total ?? 0);
-    if (Number.isFinite(cost) && cost > 0) {
-      totals.cost += cost;
-      totals.messages++;
+    const subagentUsage = subagentToolResultUsage(event.message);
+    if (subagentUsage) {
+      addUsage(totals, subagentUsage);
       setStatus(ctx, totals);
     }
   });
@@ -102,7 +192,7 @@ export default function (pi: ExtensionAPI) {
     handler: async (_args, ctx) => {
       refresh(ctx);
       ctx.ui.notify(
-        `Total pi cost: ${formatCost(totals.cost)} across ${totals.messages} assistant messages in ${totals.files} session files`,
+        `Total pi cost: ${formatCost(totals.cost)} across ${totals.messages} assistant turns in ${totals.files} session files, including subagents`,
         "info",
       );
     },
