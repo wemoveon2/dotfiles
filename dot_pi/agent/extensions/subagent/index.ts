@@ -13,6 +13,7 @@
  */
 
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -28,6 +29,15 @@ const MAX_PARALLEL_TASKS = 8;
 const MAX_CONCURRENCY = 4;
 const COLLAPSED_ITEM_COUNT = 10;
 const PER_TASK_OUTPUT_CAP = 50 * 1024;
+const HARNESS_RUN_ROOT = path.join(os.homedir(), ".pi", "agent", "harness-runs");
+const SUBAGENT_LOG_DIR = path.join(HARNESS_RUN_ROOT, "subagent");
+const HARNESS_RUN_INDEX = path.join(HARNESS_RUN_ROOT, "index.jsonl");
+const LOG_TASK_PREVIEW_CHARS = 240;
+
+function shortenHomePath(filePath: string): string {
+	const home = os.homedir();
+	return filePath.startsWith(home) ? `~${filePath.slice(home.length)}` : filePath;
+}
 
 function formatTokens(count: number): string {
 	if (count < 1000) return count.toString();
@@ -140,6 +150,13 @@ interface UsageStats {
 	turns: number;
 }
 
+interface SubagentRunLogger {
+	runId: string;
+	logPath: string;
+	startedAt: string;
+	error?: string;
+}
+
 interface SingleResult {
 	agent: string;
 	agentSource: "user" | "project" | "unknown";
@@ -152,6 +169,11 @@ interface SingleResult {
 	stopReason?: string;
 	errorMessage?: string;
 	step?: number;
+	runId?: string;
+	logPath?: string;
+	startedAt?: string;
+	endedAt?: string;
+	logError?: string;
 }
 
 interface SubagentDetails {
@@ -193,6 +215,102 @@ function truncateParallelOutput(output: string): string {
 		truncated = truncated.slice(0, -1);
 	}
 	return `${truncated}\n\n[Output truncated: ${byteLength - Buffer.byteLength(truncated, "utf8")} bytes omitted. Full output preserved in tool details.]`;
+}
+
+function safeLogName(value: string): string {
+	return value.replace(/[^\w.-]+/g, "_").slice(0, 80) || "subagent";
+}
+
+function taskPreview(task: string): string {
+	return task.length > LOG_TASK_PREVIEW_CHARS ? `${task.slice(0, LOG_TASK_PREVIEW_CHARS)}…` : task;
+}
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+function appendJsonLine(filePath: string, record: Record<string, unknown>) {
+	fs.appendFileSync(filePath, `${JSON.stringify(record)}\n`, { encoding: "utf8", mode: 0o600 });
+}
+
+function rememberLogError(result: SingleResult, prefix: string, error: unknown) {
+	const message = `${prefix}: ${errorMessage(error)}`;
+	result.logError = result.logError ? `${result.logError}; ${message}` : message;
+}
+
+function writeSubagentRunLog(logger: SubagentRunLogger | undefined, record: Record<string, unknown>) {
+	if (!logger) return;
+	try {
+		appendJsonLine(logger.logPath, { timestamp: new Date().toISOString(), ...record });
+	} catch (error) {
+		logger.error = logger.error ? `${logger.error}; log write: ${errorMessage(error)}` : `log write: ${errorMessage(error)}`;
+	}
+}
+
+function createSubagentRunLogger(params: {
+	agent: string;
+	agentSource: string;
+	task: string;
+	cwd: string;
+	model?: string;
+	step?: number;
+	parentSessionFile?: string;
+}): { logger?: SubagentRunLogger; error?: string } {
+	const startedAt = new Date().toISOString();
+	const runId = `${startedAt.replace(/[:.]/g, "-")}_${safeLogName(params.agent)}_${crypto.randomUUID().slice(0, 8)}`;
+	const logPath = path.join(SUBAGENT_LOG_DIR, `${runId}.jsonl`);
+	const logger: SubagentRunLogger = { runId, logPath, startedAt };
+
+	try {
+		fs.mkdirSync(SUBAGENT_LOG_DIR, { recursive: true, mode: 0o700 });
+		writeSubagentRunLog(logger, { type: "start", runId, ...params, startedAt });
+		return { logger };
+	} catch (error) {
+		return { error: errorMessage(error) };
+	}
+}
+
+function finishSubagentRunLog(
+	logger: SubagentRunLogger | undefined,
+	result: SingleResult,
+	parentSessionFile: string | undefined,
+	cwd: string,
+) {
+	const endedAt = new Date().toISOString();
+	result.endedAt = endedAt;
+	if (logger?.error) result.logError = result.logError ? `${result.logError}; ${logger.error}` : logger.error;
+
+	const status = result.stopReason === "aborted" ? "aborted" : isFailedResult(result) ? "failed" : "completed";
+	const summary = {
+		type: "subagent",
+		runId: result.runId,
+		agent: result.agent,
+		agentSource: result.agentSource,
+		model: result.model,
+		step: result.step,
+		cwd,
+		parentSessionFile,
+		startedAt: result.startedAt,
+		endedAt,
+		status,
+		exitCode: result.exitCode,
+		stopReason: result.stopReason,
+		errorMessage: result.errorMessage,
+		usage: result.usage,
+		taskPreview: taskPreview(result.task),
+		logPath: result.logPath,
+		logError: result.logError,
+	};
+
+	writeSubagentRunLog(logger, { type: "summary", summary });
+	if (logger?.error) result.logError = result.logError ? `${result.logError}; ${logger.error}` : logger.error;
+
+	try {
+		fs.mkdirSync(HARNESS_RUN_ROOT, { recursive: true, mode: 0o700 });
+		appendJsonLine(HARNESS_RUN_INDEX, { timestamp: endedAt, ...summary });
+	} catch (error) {
+		rememberLogError(result, "index write", error);
+	}
 }
 
 type DisplayItem = { type: "text"; text: string } | { type: "toolCall"; name: string; args: Record<string, any> };
@@ -265,6 +383,7 @@ async function runSingleAgent(
 	task: string,
 	cwd: string | undefined,
 	step: number | undefined,
+	parentSessionFile: string | undefined,
 	signal: AbortSignal | undefined,
 	onUpdate: OnUpdateCallback | undefined,
 	makeDetails: (results: SingleResult[]) => SubagentDetails,
@@ -291,6 +410,17 @@ async function runSingleAgent(
 
 	let tmpPromptDir: string | null = null;
 	let tmpPromptPath: string | null = null;
+	const runCwd = cwd ?? defaultCwd;
+	const logInit = createSubagentRunLogger({
+		agent: agentName,
+		agentSource: agent.source,
+		task,
+		cwd: runCwd,
+		model: agent.model,
+		step,
+		parentSessionFile,
+	});
+	const logger = logInit.logger;
 
 	const currentResult: SingleResult = {
 		agent: agentName,
@@ -302,6 +432,10 @@ async function runSingleAgent(
 		usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, contextTokens: 0, turns: 0 },
 		model: agent.model,
 		step,
+		runId: logger?.runId,
+		logPath: logger?.logPath,
+		startedAt: logger?.startedAt,
+		logError: logInit.error,
 	};
 
 	const emitUpdate = () => {
@@ -311,6 +445,13 @@ async function runSingleAgent(
 				details: makeDetails([currentResult]),
 			});
 		}
+	};
+
+	let finalizedLog = false;
+	const finalizeLog = () => {
+		if (finalizedLog) return;
+		finalizedLog = true;
+		finishSubagentRunLog(logger, currentResult, parentSessionFile, runCwd);
 	};
 
 	try {
@@ -326,8 +467,9 @@ async function runSingleAgent(
 
 		const exitCode = await new Promise<number>((resolve) => {
 			const invocation = getPiInvocation(args);
+			writeSubagentRunLog(logger, { type: "spawn", command: invocation.command, args: invocation.args, cwd: runCwd });
 			const proc = spawn(invocation.command, invocation.args, {
-				cwd: cwd ?? defaultCwd,
+				cwd: runCwd,
 				shell: false,
 				stdio: ["ignore", "pipe", "pipe"],
 			});
@@ -339,8 +481,10 @@ async function runSingleAgent(
 				try {
 					event = JSON.parse(line);
 				} catch {
+					writeSubagentRunLog(logger, { type: "stdout_parse_error", line });
 					return;
 				}
+				writeSubagentRunLog(logger, { type: "stdout_event", event });
 
 				if (event.type === "message_end" && event.message) {
 					const msg = event.message as Message;
@@ -378,21 +522,26 @@ async function runSingleAgent(
 			});
 
 			proc.stderr.on("data", (data) => {
-				currentResult.stderr += data.toString();
+				const text = data.toString();
+				currentResult.stderr += text;
+				writeSubagentRunLog(logger, { type: "stderr", text });
 			});
 
 			proc.on("close", (code) => {
 				if (buffer.trim()) processLine(buffer);
+				writeSubagentRunLog(logger, { type: "close", exitCode: code ?? 0 });
 				resolve(code ?? 0);
 			});
 
-			proc.on("error", () => {
+			proc.on("error", (error) => {
+				writeSubagentRunLog(logger, { type: "spawn_error", error: errorMessage(error) });
 				resolve(1);
 			});
 
 			if (signal) {
 				const killProc = () => {
 					wasAborted = true;
+					writeSubagentRunLog(logger, { type: "abort", signal: "SIGTERM" });
 					proc.kill("SIGTERM");
 					setTimeout(() => {
 						if (!proc.killed) proc.kill("SIGKILL");
@@ -404,8 +553,22 @@ async function runSingleAgent(
 		});
 
 		currentResult.exitCode = exitCode;
+		if (wasAborted) {
+			currentResult.stopReason = currentResult.stopReason || "aborted";
+			currentResult.errorMessage = currentResult.errorMessage || "Subagent was aborted";
+		}
+		finalizeLog();
 		if (wasAborted) throw new Error("Subagent was aborted");
 		return currentResult;
+	} catch (error) {
+		if (!finalizedLog) {
+			if (currentResult.exitCode === 0) currentResult.exitCode = 1;
+			currentResult.stopReason = currentResult.stopReason || (signal?.aborted ? "aborted" : "error");
+			currentResult.errorMessage = currentResult.errorMessage || errorMessage(error);
+			writeSubagentRunLog(logger, { type: "exception", error: currentResult.errorMessage });
+			finalizeLog();
+		}
+		throw error;
 	} finally {
 		if (tmpPromptPath)
 			try {
@@ -496,6 +659,8 @@ export default function (pi: ExtensionAPI) {
 				};
 			}
 
+			const parentSessionFile = ctx.sessionManager.getSessionFile();
+
 			if ((agentScope === "project" || agentScope === "both") && confirmProjectAgents && ctx.hasUI) {
 				const requestedAgentNames = new Set<string>();
 				if (params.chain) for (const step of params.chain) requestedAgentNames.add(step.agent);
@@ -551,6 +716,7 @@ export default function (pi: ExtensionAPI) {
 						taskWithContext,
 						step.cwd,
 						i + 1,
+						parentSessionFile,
 						signal,
 						chainUpdate,
 						makeDetails("chain"),
@@ -623,6 +789,7 @@ export default function (pi: ExtensionAPI) {
 						t.task,
 						t.cwd,
 						undefined,
+						parentSessionFile,
 						signal,
 						// Per-task update callback
 						(partial) => {
@@ -665,6 +832,7 @@ export default function (pi: ExtensionAPI) {
 					params.task,
 					params.cwd,
 					undefined,
+					parentSessionFile,
 					signal,
 					onUpdate,
 					makeDetails("single"),
@@ -798,9 +966,11 @@ export default function (pi: ExtensionAPI) {
 						}
 					}
 					const usageStr = formatUsageStats(r.usage, r.model);
-					if (usageStr) {
+					if (usageStr || r.logPath || r.logError) {
 						container.addChild(new Spacer(1));
-						container.addChild(new Text(theme.fg("dim", usageStr), 0, 0));
+						if (usageStr) container.addChild(new Text(theme.fg("dim", usageStr), 0, 0));
+						if (r.logPath) container.addChild(new Text(theme.fg("dim", `log: ${shortenHomePath(r.logPath)}`), 0, 0));
+						if (r.logError) container.addChild(new Text(theme.fg("warning", `log warning: ${r.logError}`), 0, 0));
 					}
 					return container;
 				}
@@ -815,6 +985,8 @@ export default function (pi: ExtensionAPI) {
 				}
 				const usageStr = formatUsageStats(r.usage, r.model);
 				if (usageStr) text += `\n${theme.fg("dim", usageStr)}`;
+				if (r.logPath) text += `\n${theme.fg("dim", `log: ${shortenHomePath(r.logPath)}`)}`;
+				if (r.logError) text += `\n${theme.fg("warning", `log warning: ${r.logError}`)}`;
 				return new Text(text, 0, 0);
 			}
 
@@ -884,6 +1056,8 @@ export default function (pi: ExtensionAPI) {
 
 						const stepUsage = formatUsageStats(r.usage, r.model);
 						if (stepUsage) container.addChild(new Text(theme.fg("dim", stepUsage), 0, 0));
+						if (r.logPath) container.addChild(new Text(theme.fg("dim", `log: ${shortenHomePath(r.logPath)}`), 0, 0));
+						if (r.logError) container.addChild(new Text(theme.fg("warning", `log warning: ${r.logError}`), 0, 0));
 					}
 
 					const usageStr = formatUsageStats(aggregateUsage(details.results));
@@ -969,6 +1143,8 @@ export default function (pi: ExtensionAPI) {
 
 						const taskUsage = formatUsageStats(r.usage, r.model);
 						if (taskUsage) container.addChild(new Text(theme.fg("dim", taskUsage), 0, 0));
+						if (r.logPath) container.addChild(new Text(theme.fg("dim", `log: ${shortenHomePath(r.logPath)}`), 0, 0));
+						if (r.logError) container.addChild(new Text(theme.fg("warning", `log warning: ${r.logError}`), 0, 0));
 					}
 
 					const usageStr = formatUsageStats(aggregateUsage(details.results));
