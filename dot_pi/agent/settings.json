@@ -1,8 +1,28 @@
 {
-  "lastChangelogVersion": "0.80.3",
+  "lastChangelogVersion": "0.82.1",
   "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-5.5",
+  "defaultModel": "gpt-5.6-sol",
   "defaultThinkingLevel": "xhigh",
+  "flowModelConfig": "efficient",
+  "flowModelConfigs": {
+    "efficient": {
+      "lite": {
+        "primary": "openai-codex/gpt-5.6-luna"
+      },
+      "flash": {
+        "primary": "openai-codex/gpt-5.6-luna"
+      },
+      "full": {
+        "primary": "openai-codex/gpt-5.6-sol"
+      }
+    }
+  },
+  "flowSettings": {
+    "complexity": "simple",
+    "maxConcurrency": 2,
+    "subAgentMaxRetries": 1,
+    "contextCompression": "aggressive"
+  },
   "extensions": [
     "~/.pi/agent/extensions/agentmemory",
     "~/.pi/agent/extensions/answer.ts",
@@ -15,6 +35,7 @@
     "~/.pi/agent/extensions/permission-gate.ts",
     "~/.pi/agent/extensions/plan-mode",
     "~/.pi/agent/extensions/dual-loop-mode.ts",
+    "~/.pi/agent/extensions/flow-logging.ts",
     "~/.pi/agent/extensions/protected-paths.ts",
     "~/.pi/agent/extensions/rtk.ts",
     "~/.pi/agent/extensions/status-line.ts",

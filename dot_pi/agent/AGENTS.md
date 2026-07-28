@@ -32,6 +32,13 @@
 - If a tool result is likely to exceed roughly 20k characters, save raw output to `/tmp` or a project log and read only the relevant excerpt.
 - For trace/flow/subagent work, request concise findings and evidence IDs instead of full transcripts unless full evidence is needed.
 
+## Subagent efficiency
+
+- Handle single-purpose reads, searches, file inspection, and status checks directly in the parent with CodeGraph or `batch_read`; do not use `trace` when deterministic parent tools can answer.
+- Every `trace` call must set `complexity: "snap"`. Use at most one trace call per user request; after it, synthesize the result instead of chaining traces. If more isolated exploration is necessary, use one narrowly scoped flow or ask before another trace.
+- Keep trace pre-dispatch commands path-scoped and cap output to the smallest relevant excerpt, normally under 20k characters. Save larger raw output outside model context and return only the path plus excerpt.
+- Delegate only when isolated context, specialist review, or genuinely independent parallel work adds value. Give each worker one bounded mission, explicit paths, acceptance criteria, and a concise output contract.
+
 ## Subagent dispatch
 
 - Available custom subagents include `scout`, `audit`, `craft`, and `reviewer`; use the `subagent` tool for those names when isolated context is useful.

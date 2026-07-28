@@ -4,21 +4,83 @@ set -euo pipefail
 # pi-agent-flow manages the root active tool set, but it must not erase tools
 # registered/activated by other extensions (notably pi-mcp-extension). Keep this
 # patch local to the machine; it contains no credentials.
-file="$HOME/.pi/agent/npm/node_modules/pi-agent-flow/dist/index.js"
-[[ -f "$file" ]] || exit 0
+package_dir="$HOME/.pi/agent/npm/node_modules/pi-agent-flow/dist"
+[[ -d "$package_dir" ]] || exit 0
+index_file="$package_dir/index.js"
+agents_file="$package_dir/flow/agents.js"
+[[ -f "$index_file" ]] || { echo "pi-agent-flow patch target missing: $index_file" >&2; exit 1; }
+[[ -f "$agents_file" ]] || { echo "pi-agent-flow patch target missing: $agents_file" >&2; exit 1; }
 
-python3 - "$file" <<'PY'
+python3 - "$index_file" "$agents_file" <<'PY'
 from pathlib import Path
 import sys
-p = Path(sys.argv[1])
-text = p.read_text()
-if 'setActiveToolsPreservingExternal' not in text:
-    anchor = '''function makeFlowDetailsFactory(projectFlowsDir, sharedContext) {\n    return (results) => ({\n        mode: "flow",\n        flowStyle: "fork",\n        projectAgentsDir: projectFlowsDir,\n        results,\n        sharedContext,\n    });\n}\n'''
-    insert = '''const FLOW_MANAGED_TOOL_NAMES = new Set([\n    "read", "write", "edit", "batch", "bash", "batch_read", "batch_bash_poll", "flow", "trace", "ask_user",\n]);\nfunction isFlowManagedToolName(name) {\n    return FLOW_MANAGED_TOOL_NAMES.has(name);\n}\nfunction setActiveToolsPreservingExternal(pi, toolNames) {\n    const currentActive = typeof pi.getActiveTools === "function" ? pi.getActiveTools() : [];\n    const externalActive = currentActive.filter((name) => !isFlowManagedToolName(name));\n    pi.setActiveTools(Array.from(new Set([...externalActive, ...toolNames])));\n}\n'''
-    if anchor not in text:
-        raise SystemExit('pi-agent-flow patch anchor not found')
-    text = text.replace(anchor, insert + anchor)
-text = text.replace('pi.setActiveTools(computeActiveTools(resolved.toolOptimize, resolved.traceEnabled, resolved.batchReadEnabled));', 'setActiveToolsPreservingExternal(pi, computeActiveTools(resolved.toolOptimize, resolved.traceEnabled, resolved.batchReadEnabled));')
-text = text.replace('pi.setActiveTools(skipTools);', 'setActiveToolsPreservingExternal(pi, skipTools);')
-p.write_text(text)
+
+index_path = Path(sys.argv[1])
+agents_path = Path(sys.argv[2])
+index_text = index_path.read_text()
+agents_text = agents_path.read_text()
+
+
+def replace_once_or_verify(text, old, new, label):
+    if new in text:
+        if old in text:
+            raise SystemExit(f"pi-agent-flow patch has mixed old/new anchors: {label}")
+        return text
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"pi-agent-flow patch anchor count for {label}: expected 1, found {count}")
+    return text.replace(old, new, 1)
+
+
+helper_anchor = '''function makeFlowDetailsFactory(projectFlowsDir, sharedContext) {\n    return (results) => ({\n        mode: "flow",\n        flowStyle: "fork",\n        projectAgentsDir: projectFlowsDir,\n        results,\n        sharedContext,\n    });\n}\n'''
+helper_insert = '''const FLOW_MANAGED_TOOL_NAMES = new Set([\n    "read", "write", "edit", "batch", "bash", "batch_read", "batch_bash_poll", "flow", "trace", "ask_user",\n]);\nfunction isFlowManagedToolName(name) {\n    return FLOW_MANAGED_TOOL_NAMES.has(name);\n}\nfunction setActiveToolsPreservingExternal(pi, toolNames) {\n    const currentActive = typeof pi.getActiveTools === "function" ? pi.getActiveTools() : [];\n    const externalActive = currentActive.filter((name) => !isFlowManagedToolName(name));\n    pi.setActiveTools(Array.from(new Set([...externalActive, ...toolNames])));\n}\n'''
+if helper_insert not in index_text:
+    count = index_text.count(helper_anchor)
+    if count != 1:
+        raise SystemExit(f"pi-agent-flow patch anchor count for external-tool helper: expected 1, found {count}")
+    index_text = index_text.replace(helper_anchor, helper_insert + helper_anchor, 1)
+
+direct_replacements = (
+    (
+        'pi.setActiveTools(computeActiveTools(resolved.toolOptimize, resolved.traceEnabled, resolved.batchReadEnabled));',
+        'setActiveToolsPreservingExternal(pi, computeActiveTools(resolved.toolOptimize, resolved.traceEnabled, resolved.batchReadEnabled));',
+        'initial active-tool reset',
+    ),
+    (
+        'pi.setActiveTools(computeActiveTools(fresh.toolOptimize, fresh.traceEnabled, fresh.batchReadEnabled));',
+        'setActiveToolsPreservingExternal(pi, computeActiveTools(fresh.toolOptimize, fresh.traceEnabled, fresh.batchReadEnabled));',
+        'reload active-tool reset',
+    ),
+    (
+        'pi.setActiveTools(skipTools);',
+        'setActiveToolsPreservingExternal(pi, skipTools);',
+        'skip-flow active-tool reset',
+    ),
+)
+for old, new, label in direct_replacements:
+    index_text = replace_once_or_verify(index_text, old, new, label)
+
+index_text = replace_once_or_verify(
+    index_text,
+    'export const FLOW_TOOL_DESCRIPTION = "Spawns specialized [scout] [build] [audit] [debug] [craft] [ideas] agent flows.',
+    'export const FLOW_TOOL_DESCRIPTION = "Spawns specialized [scout] [build] [audit] [reviewer] [debug] [craft] [ideas] agent flows.',
+    'flow tool description',
+)
+index_text = replace_once_or_verify(
+    index_text,
+    'export const FLOW_TOOL_PROMPT_SNIPPET = "Dive into specialized flows (scout, debug, build, craft, audit, ideas) via a `flow` array.";',
+    'export const FLOW_TOOL_PROMPT_SNIPPET = "Dive into specialized flows (scout, debug, build, craft, audit, reviewer, ideas) via a `flow` array.";',
+    'flow tool prompt snippet',
+)
+agents_text = replace_once_or_verify(
+    agents_text,
+    'export const BUNDLED_FLOW_TYPES = ["trace", "scout", "build", "craft", "audit", "debug", "ideas"];',
+    'export const BUNDLED_FLOW_TYPES = ["trace", "scout", "build", "craft", "audit", "reviewer", "debug", "ideas"];',
+    'bundled reviewer schema',
+)
+
+if index_path.read_text() != index_text:
+    index_path.write_text(index_text)
+if agents_path.read_text() != agents_text:
+    agents_path.write_text(agents_text)
 PY
