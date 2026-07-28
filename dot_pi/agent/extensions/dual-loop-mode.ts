@@ -4,7 +4,7 @@
  * User-invoked outer/inner loop coordinator. This extension intentionally
  * coordinates existing Pi capabilities instead of copying them:
  * - plan-mode owns read-only planning policy when available
- * - subagent/flow remain the preferred worker mechanisms
+ * - Flow remains the preferred worker mechanism
  * - future evidence/verify extensions can be consumed via adapters
  */
 
@@ -84,7 +84,6 @@ interface RouteRecord {
 
 interface IntegrationSnapshot {
 	planMode: boolean;
-	subagent: boolean;
 	flow: boolean;
 	codegraph: boolean;
 	agentmemory: boolean;
@@ -126,7 +125,7 @@ const DEFAULT_CONFIG: LoopConfig = {
 	models: {},
 	integrations: {
 		planning: ["plan-mode", "builtin-readonly-fallback"],
-		delegation: ["subagent", "flow", "same-session"],
+		delegation: ["flow", "same-session"],
 		evidence: ["evidence-ledger", "run-card-only"],
 		verification: ["verify-on-edit", "contract-commands"],
 		memory: ["agentmemory", "none"],
@@ -148,7 +147,6 @@ const DEFAULT_CONFIG: LoopConfig = {
 			"memory_lesson_search",
 			"batch_read",
 			"flow",
-			"subagent",
 			"ask_user",
 		],
 		executionTools: [
@@ -164,7 +162,6 @@ const DEFAULT_CONFIG: LoopConfig = {
 			"codegraph_node",
 			"batch_read",
 			"flow",
-			"subagent",
 			"ask_user",
 		],
 		safeBashPatterns: [
@@ -281,7 +278,6 @@ function detectIntegrations(pi: ExtensionAPI): IntegrationSnapshot {
 	const tools = new Set(pi.getAllTools().map((tool) => tool.name));
 	return {
 		planMode: commands.has("plan"),
-		subagent: tools.has("subagent"),
 		flow: tools.has("flow"),
 		codegraph: tools.has("codegraph_explore") || tools.has("codegraph_search"),
 		agentmemory: tools.has("memory_search"),
@@ -327,33 +323,12 @@ function parseRoute(text: string): LoopRoute | "unknown" {
 
 function planningDelegationAllowed(toolName: string, input: Record<string, unknown>): boolean {
 	if (toolName === "flow") {
-		const allowed = new Set(["trace", "scout", "audit", "ideas"]);
+		const allowed = new Set(["trace", "scout", "audit", "reviewer", "ideas"]);
 		const tasks = Array.isArray(input.flow) ? input.flow : [];
 		return tasks.length > 0 && tasks.every((task) => {
 			const type = typeof task === "object" && task ? String((task as { type?: unknown }).type ?? "") : "";
 			return allowed.has(type);
 		});
-	}
-
-	if (toolName === "subagent") {
-		const allowed = new Set(["scout", "audit", "reviewer"]);
-		const agents: string[] = [];
-		if (typeof input.agent === "string") agents.push(input.agent);
-		if (Array.isArray(input.tasks)) {
-			for (const task of input.tasks) {
-				if (typeof task === "object" && task && typeof (task as { agent?: unknown }).agent === "string") {
-					agents.push((task as { agent: string }).agent);
-				}
-			}
-		}
-		if (Array.isArray(input.chain)) {
-			for (const task of input.chain) {
-				if (typeof task === "object" && task && typeof (task as { agent?: unknown }).agent === "string") {
-					agents.push((task as { agent: string }).agent);
-				}
-			}
-		}
-		return agents.length > 0 && agents.every((agent) => allowed.has(agent));
 	}
 
 	return true;
@@ -379,7 +354,7 @@ function statusLines(state: LoopState | undefined): string[] {
 		`dual-loop: ${state.phase}`,
 		`goal: ${state.goal}`,
 		`outer: ${state.outerIterations}/${state.config.defaults.maxOuterIterations}, inner: ${state.innerIterations}/${state.config.defaults.maxInnerIterationsPerOuter}`,
-		`integrations: plan-mode=${state.integrations.planMode ? "yes" : "no"}, subagent=${state.integrations.subagent ? "yes" : "no"}, flow=${state.integrations.flow ? "yes" : "no"}, codegraph=${state.integrations.codegraph ? "yes" : "no"}, memory=${state.integrations.agentmemory ? "yes" : "no"}`,
+		`integrations: plan-mode=${state.integrations.planMode ? "yes" : "no"}, flow=${state.integrations.flow ? "yes" : "no"}, codegraph=${state.integrations.codegraph ? "yes" : "no"}, memory=${state.integrations.agentmemory ? "yes" : "no"}`,
 		state.lastRoute ? `last route: ${state.lastRoute}` : "last route: none",
 	];
 }
@@ -471,13 +446,13 @@ export default function dualLoopModeExtension(pi: ExtensionAPI) {
 	}
 
 	function buildContractPrompt(goal: string, config: LoopConfig, integrations: IntegrationSnapshot): string {
-		return `Start user-invoked H9 dual-loop mode for this goal:\n\n${goal}\n\nYou are the OUTER LOOP. Draft a Loop Contract only; do not execute the task yet.\n\nInclude:\n- goal and non-goals\n- acceptance criteria\n- caps: max outer iterations ${config.defaults.maxOuterIterations}, max inner attempts per outer iteration ${config.defaults.maxInnerIterationsPerOuter}, max minutes ${config.defaults.maxMinutes}\n- allowed paths/tools/side effects\n- verification commands/evidence requirements\n- model roles for outer/inner/critic/summarizer if useful\n- escalation triggers\n\nAvailable integrations detected:\n- plan-mode: ${integrations.planMode}\n- subagent: ${integrations.subagent}\n- flow: ${integrations.flow}\n- CodeGraph: ${integrations.codegraph}\n- agentmemory: ${integrations.agentmemory}\n- evidence ledger: ${integrations.evidenceLedger}\n- verify-on-edit: ${integrations.verifyOnEdit}\n\nEnd with exactly:\nLOOP_CONTRACT_READY`;
+		return `Start user-invoked H9 dual-loop mode for this goal:\n\n${goal}\n\nYou are the OUTER LOOP. Draft a Loop Contract only; do not execute the task yet.\n\nInclude:\n- goal and non-goals\n- acceptance criteria\n- caps: max outer iterations ${config.defaults.maxOuterIterations}, max inner attempts per outer iteration ${config.defaults.maxInnerIterationsPerOuter}, max minutes ${config.defaults.maxMinutes}\n- allowed paths/tools/side effects\n- verification commands/evidence requirements\n- model roles for outer/inner/critic/summarizer if useful\n- escalation triggers\n\nAvailable integrations detected:\n- plan-mode: ${integrations.planMode}\n- flow: ${integrations.flow}\n- CodeGraph: ${integrations.codegraph}\n- agentmemory: ${integrations.agentmemory}\n- evidence ledger: ${integrations.evidenceLedger}\n- verify-on-edit: ${integrations.verifyOnEdit}\n\nEnd with exactly:\nLOOP_CONTRACT_READY`;
 	}
 
 	function buildInnerPrompt(): string {
 		if (!state) return "";
 		state.innerIterations += 1;
-		return `Execute one bounded INNER LOOP attempt for the approved Loop Contract.\n\nGoal:\n${state.goal}\n\nApproved contract:\n${activeContractText()}\n\nRules:\n- Stay inside the approved scope.\n- Prefer existing integrations: subagent/flow for delegated detail-heavy work, CodeGraph for code understanding, agentmemory only when useful.\n- Do not increase caps, widen scope, or perform external writes. Ask instead.\n- Run or request the approved verification where applicable: ${state.contract?.verificationCommands.join(", ") || "none"}.\n\nEnd with this structured footer:\nLoopRunCard:\n  result: success | partial | failed | blocked\n  changed_files:\n    - path or none\n  evidence:\n    - id_or_path: observation\n  verification:\n    - command: status, summary\n  blockers:\n    - item or none\n  recommended_route: stop | tactical_retry | strategic_replan | ask_user | halt`;
+		return `Execute one bounded INNER LOOP attempt for the approved Loop Contract.\n\nGoal:\n${state.goal}\n\nApproved contract:\n${activeContractText()}\n\nRules:\n- Stay inside the approved scope.\n- Prefer existing integrations: Flow for delegated detail-heavy work, CodeGraph for code understanding, agentmemory only when useful.\n- Do not increase caps, widen scope, or perform external writes. Ask instead.\n- Run or request the approved verification where applicable: ${state.contract?.verificationCommands.join(", ") || "none"}.\n\nEnd with this structured footer:\nLoopRunCard:\n  result: success | partial | failed | blocked\n  changed_files:\n    - path or none\n  evidence:\n    - id_or_path: observation\n  verification:\n    - command: status, summary\n  blockers:\n    - item or none\n  recommended_route: stop | tactical_retry | strategic_replan | ask_user | halt`;
 	}
 
 	function buildReviewPrompt(runCard: string): string {
@@ -791,7 +766,7 @@ export default function dualLoopModeExtension(pi: ExtensionAPI) {
 		}
 
 		if (planningPhase && !planningDelegationAllowed(toolName, input)) {
-			return { block: true, reason: `dual-loop ${state.phase}: ${toolName} is limited to read-only scout/audit/trace/ideas delegation before contract approval` };
+			return { block: true, reason: `dual-loop ${state.phase}: ${toolName} is limited to read-only scout/audit/reviewer/trace/ideas Flow delegation before contract approval` };
 		}
 
 		if (toolName === "bash") {

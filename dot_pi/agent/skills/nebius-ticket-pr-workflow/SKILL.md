@@ -1,6 +1,6 @@
 ---
 name: nebius-ticket-pr-workflow
-description: Use for Nebius Jira/GitLab/Confluence ticket and PR work, especially AIBE/AI Studio changes. Guides MCP research, branch naming, work logs, phased commits, generated artifact review, validation, subagent review, MR handoff, and strict push approval.
+description: Use for Nebius Jira/GitLab/Confluence ticket and PR work, especially AIBE/AI Studio changes. Guides MCP research, branch naming, work logs, phased commits, generated artifact review, validation, Flow review, MR handoff, and strict push approval.
 ---
 
 # Nebius Ticket PR Workflow
@@ -65,7 +65,7 @@ Before code changes, write a short plan that separates:
 - code changes
 - generated artifact changes
 - validation
-- review/subagent pass
+- review/Flow pass
 - commits
 - push/MR handoff
 

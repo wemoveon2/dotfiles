@@ -54,15 +54,16 @@ export default function autoReview(pi: ExtensionAPI) {
 		lastRequestedReviewHash = reviewHash;
 
 		if (ctx.hasUI) {
-			ctx.ui.notify("File changes detected; queuing reviewer subagent.", "info");
+			ctx.ui.notify("File changes detected; queuing a bounded reviewer Flow item.", "info");
 		}
 
 		pi.sendUserMessage(
 			[
-				"Use the subagent tool with agent `reviewer` to review the current uncommitted changes.",
+				"Use the `flow` tool with exactly one bounded reviewer item:",
+				'{"type":"reviewer","intent":"Review the current uncommitted changes","aim":"Identify concrete correctness, security, and maintainability findings","concern":"Review git status, staged and unstaged diffs, plus relevant untracked files; remain strictly read-only","complexity":"snap"}',
 				"Review `git status --porcelain`, `git diff --cached`, and `git diff`.",
 				"If there are untracked files, read the relevant files directly.",
-				"Report only review findings; do not modify files.",
+				"Report only review findings. Do not modify files, run builds, or spawn sub-flows.",
 			].join("\n"),
 			{ deliverAs: "followUp" },
 		);

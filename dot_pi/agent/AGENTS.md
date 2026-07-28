@@ -15,7 +15,7 @@
 ## Urgent production/debugging fast path
 
 - When the user is blocked in incident response, production debugging, or asks to confirm a MR/diff before replying publicly, prioritize one direct discriminating observation over broad exploration. Use bounded, path-scoped commands or structured live-state reads first.
-- Avoid subagents, broad CodeGraph scans, repo-wide `git show --stat`, unbounded diffs, or long-running searches unless the direct check is unavailable or the user explicitly asks for deeper investigation.
+- Avoid delegated workers, broad CodeGraph scans, repo-wide `git show --stat`, unbounded diffs, or long-running searches unless the direct check is unavailable or the user explicitly asks for deeper investigation.
 - For MR/diff confirmation, fetch/inspect only the relevant MR refs and paths with strict timeouts; if merge-base/history is ambiguous, say so and switch to the single commit or explicitly relevant file rather than dumping whole-repo output.
 - For Kubernetes/Argo/Helm issues, parse live objects as structured data and compare the exact fields the chart/controller validates (for example root values vs nested `engine_config`). Do not claim a config fix until the live rendered values and validation path agree.
 - For production incident root-cause analysis, start with a causal frame: symptom, impact window, candidate causes, discriminating evidence needed, and assumptions to verify. Do not name a root cause until the discriminating evidence is observed directly from Grafana/first-party telemetry, live structured state, or authoritative docs.
@@ -30,19 +30,19 @@
 - Search ladder: for broad or uncertain searches, first return filenames only (`rg l:true`, `limit<=50`, scoped path), then read targeted ranges. Do not run line-output searches over `$HOME`, `/Users/alanyu`, `/tmp` clones, or monorepo roots unless raw output is redirected to `/tmp` and only excerpts are returned.
 - Do not pull full fetched pages, full command logs, or broad trace/flow evidence into context unless the user explicitly asks.
 - If a tool result is likely to exceed roughly 20k characters, save raw output to `/tmp` or a project log and read only the relevant excerpt.
-- For trace/flow/subagent work, request concise findings and evidence IDs instead of full transcripts unless full evidence is needed.
+- For trace/flow work, request concise findings and evidence IDs instead of full transcripts unless full evidence is needed.
 
-## Subagent efficiency
+## Flow efficiency
 
 - Handle single-purpose reads, searches, file inspection, and status checks directly in the parent with CodeGraph or `batch_read`; do not use `trace` when deterministic parent tools can answer.
 - Every `trace` call must set `complexity: "snap"`. Use at most one trace call per user request; after it, synthesize the result instead of chaining traces. If more isolated exploration is necessary, use one narrowly scoped flow or ask before another trace.
 - Keep trace pre-dispatch commands path-scoped and cap output to the smallest relevant excerpt, normally under 20k characters. Save larger raw output outside model context and return only the path plus excerpt.
 - Delegate only when isolated context, specialist review, or genuinely independent parallel work adds value. Give each worker one bounded mission, explicit paths, acceptance criteria, and a concise output contract.
 
-## Subagent dispatch
+## Flow dispatch
 
-- Available custom subagents include `scout`, `audit`, `craft`, and `reviewer`; use the `subagent` tool for those names when isolated context is useful.
-- Do not pass bundled `flow` type names to `subagent` unless matching `.md` agents exist. If an agent is unavailable, use an available agent or continue with targeted manual research instead of retrying unavailable names.
+- Available custom Flow workers include `scout`, `audit`, `craft`, and `reviewer`; dispatch those types through `flow` when isolated context is useful.
+- Give each custom worker one narrowly scoped `flow` item with the required fields. If a worker is unavailable, use an available worker or continue with targeted manual research instead of retrying unavailable names.
 
 ## Documentation and logs
 
