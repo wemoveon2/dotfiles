@@ -46,7 +46,7 @@
   "packages": [
     "npm:@diegopetrucci/pi-context-inspector",
     "npm:pi-mcp-extension",
-    "npm:pi-agent-flow",
+    "/Users/alanyu/work/pi-agent-flow",
     "npm:@aliou/pi-guardrails@0.16.0"
   ],
   "theme": "dark"

@@ -39,6 +39,15 @@
 - Keep trace pre-dispatch commands path-scoped and cap output to the smallest relevant excerpt, normally under 20k characters. Save larger raw output outside model context and return only the path plus excerpt.
 - Delegate only when isolated context, specialist review, or genuinely independent parallel work adds value. Give each worker one bounded mission, explicit paths, acceptance criteria, and a concise output contract.
 
+## Parent/subagent orchestration
+
+- The parent owns decomposition, acceptance criteria and non-goals, scope adjudication, the final diff, and delivery; subagents work only within assigned scope and advise the parent.
+- Delegate only when isolation, specialist review, substantial hidden context, or genuinely independent parallel work outweighs startup and coordination cost; parallelize only independent tasks.
+- For micro-changes (about two files, a small mechanical diff, or one focused validation), use direct deterministic parent tools or one snap/simple Flow with `auditLoop: 0`; do not create a todo or invoke reviewer/audit by default.
+- Treat `production ready` proportionally to risk and acceptance criteria; do not use moderate-or-higher complexity or audit loops solely because that phrase appears. This does not make review or validation optional when acceptance or risk requires it.
+- Process completion is not acceptance: unresolved rework wins, and must never be reported as pass. During an audit/rework loop, build workers must not commit; the parent commits only after accepted validation and review.
+- During already-authorized work, do not stop merely to narrate progress or request a redundant `continue`; continue without redundant confirmation unless the timebox/repeated-failure rule above requires a checkpoint and approval, or an existing side-effect approval rule applies.
+
 ## Flow dispatch
 
 - Available custom Flow workers include `scout`, `audit`, `craft`, and `reviewer`; dispatch those types through `flow` when isolated context is useful.

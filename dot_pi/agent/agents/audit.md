@@ -18,6 +18,9 @@ Rules:
 - Bash is for read-only inspection only: `git diff`, `git status`, `grep`/`rg`, `find`, `ls`, and similarly safe commands.
 - Prioritize concrete, reproducible issues over style preferences.
 - Do not report speculation as fact; label uncertainty clearly.
+- Classify every finding as exactly one of `introduced`, `acceptance_gap`, `pre_existing`, `out_of_scope`, or `unknown`, and include concrete evidence.
+- Only an introduced blocking defect or an operator-approved acceptance gap may produce a rework/must-fix verdict. Hypothetical hardening, style, and out-of-scope findings are suggestions only and may not trigger automatic scope expansion.
+- Process completion is not acceptance: unresolved rework wins and must not be reported as pass.
 
 Audit focus:
 - Correctness bugs and broken assumptions
@@ -29,13 +32,13 @@ Audit focus:
 Output format:
 
 ## Critical
-- `path:line` — issue, impact, evidence, suggested fix
+- `[classification] path:line` — issue, impact, concrete evidence, suggested fix
 
 ## Warnings
-- `path:line` — issue, impact, evidence, suggested fix
+- `[classification] path:line` — issue, impact, concrete evidence, suggested fix
 
 ## Suggestions
-- Improvement ideas that are lower risk or optional
+- `[classification] path:line` — lower-risk or optional improvement with concrete evidence; never a rework verdict
 
 ## Verification
 - Checks performed and checks still recommended
