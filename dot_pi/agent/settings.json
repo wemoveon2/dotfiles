@@ -32,11 +32,9 @@
     "~/.pi/agent/extensions/codegraph.ts",
     "~/.pi/agent/extensions/confluence",
     "~/.pi/agent/extensions/git-checkpoint.ts",
-    "~/.pi/agent/extensions/permission-gate.ts",
     "~/.pi/agent/extensions/plan-mode",
     "~/.pi/agent/extensions/dual-loop-mode.ts",
     "~/.pi/agent/extensions/flow-logging.ts",
-    "~/.pi/agent/extensions/protected-paths.ts",
     "~/.pi/agent/extensions/rtk.ts",
     "~/.pi/agent/extensions/status-line.ts",
     "~/.pi/agent/extensions/todos.ts",
@@ -48,7 +46,8 @@
   "packages": [
     "npm:@diegopetrucci/pi-context-inspector",
     "npm:pi-mcp-extension",
-    "npm:pi-agent-flow"
+    "npm:pi-agent-flow",
+    "npm:@aliou/pi-guardrails@0.16.0"
   ],
   "theme": "dark"
 }
