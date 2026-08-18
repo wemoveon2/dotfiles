@@ -26,6 +26,10 @@
 
 ## Context budget and tool output
 
+- For Slack/Jira/Confluence discovery, default to concise results with `limit <=10`; for Slack use `include_context=false` unless needed and `max_context_length<=1200`; never start with 100-message channel/thread reads.
+- If external output would exceed 20k, narrow the query or spill raw output to `/tmp` and inject only excerpts.
+- After the first compaction in a long task, stop broad discovery; continue from the acceptance ledger/TODO, and recommend a separate session for a genuinely independent phase.
+
 - Prefer targeted reads: use line ranges, headings, section queries, symbol-specific tools, or concise searches before full-file/full-doc reads.
 - Search ladder: for broad or uncertain searches, first return filenames only (`rg l:true`, `limit<=50`, scoped path), then read targeted ranges. Do not run line-output searches over `$HOME`, `/Users/alanyu`, `/tmp` clones, or monorepo roots unless raw output is redirected to `/tmp` and only excerpts are returned.
 - Do not pull full fetched pages, full command logs, or broad trace/flow evidence into context unless the user explicitly asks.
@@ -34,12 +38,16 @@
 
 ## Flow efficiency
 
+- For already-authorized edits, use at most one bounded plan; the next action must produce a diff or one discriminating observation. A build worker that returns only a plan/no diff is a process failure; retry that mission at most once, then the parent performs deterministic edits or checkpoints.
+
 - Handle single-purpose reads, searches, file inspection, and status checks directly in the parent with CodeGraph or `batch_read`; do not use `trace` when deterministic parent tools can answer.
 - Every `trace` call must set `complexity: "snap"`. Use at most one trace call per user request; after it, synthesize the result instead of chaining traces. If more isolated exploration is necessary, use one narrowly scoped flow or ask before another trace.
 - Keep trace pre-dispatch commands path-scoped and cap output to the smallest relevant excerpt, normally under 20k characters. Save larger raw output outside model context and return only the path plus excerpt.
 - Delegate only when isolated context, specialist review, or genuinely independent parallel work adds value. Give each worker one bounded mission, explicit paths, acceptance criteria, and a concise output contract.
 
 ## Parent/subagent orchestration
+
+- For MR review rework, maintain one acceptance ledger classifying each finding as introduced defect, external blocker, pre-existing issue, assumption, or suggestion, with evidence, required change, validation, and status. Audit output is advisory; the parent owns the canonical verdict. If an audit contradicts a prior accepted decision, verify actual runtime/deployment semantics with one direct check before editing. Use at most one audit cycle per implementation batch and two total rework cycles; after user approval to continue, narrow to the named blocker rather than reopening scope. Prefer minimum sufficient proof; do not expand into new provenance, verifier, or tooling unless required by the acceptance criteria.
 
 - The parent owns decomposition, acceptance criteria and non-goals, scope adjudication, the final diff, and delivery; subagents work only within assigned scope and advise the parent.
 - Delegate only when isolation, specialist review, substantial hidden context, or genuinely independent parallel work outweighs startup and coordination cost; parallelize only independent tasks.
