@@ -66,6 +66,7 @@
 - User-facing READMEs should start with the human operator workflow before implementation details.
 - Keep implementation rationale, one-off dry-run examples, and debugging logs out of READMEs unless requested.
 - Put investigation/test logs in `tmp/<ticket>/log.md` as concise action/result entries.
+- Write documentation in clear, plain language for its intended human reader: avoid agent/process jargon, unexplained acronyms, and implementation shorthand; define necessary technical terms and add concrete steps or examples where helpful.
 - Before saying docs are updated, reread the changed section from a new user's perspective.
 
 ## Todos and plans
