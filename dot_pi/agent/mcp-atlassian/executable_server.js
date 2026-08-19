@@ -267,22 +267,26 @@ server.registerTool('jira_search', {
   inputSchema: {
     jql: z.string().min(1).describe('Jira Query Language string'),
     maxResults: z.number().int().min(1).max(50).default(10),
+    nextPageToken: z.string().optional().describe('Optional token for the next enhanced Jira search page'),
     fields: z.string().optional().describe('Optional comma-separated Jira fields to request'),
     includeDescription: z.boolean().default(false),
     raw: z.boolean().default(false),
   },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-}, async ({ jql, maxResults, fields, includeDescription, raw }) => {
-  const body = { jql, maxResults, fields: fieldsList(fields, includeDescription).split(',').map((s) => s.trim()).filter(Boolean) };
-  let data;
-  try {
-    data = await jiraRequest('/rest/api/3/search', { method: 'POST', body: JSON.stringify(body) });
-  } catch (error) {
-    if (!String(error?.message || error).includes('410')) throw error;
-    const qs = new URLSearchParams({ jql, maxResults: String(maxResults), fields: body.fields.join(',') });
-    data = await jiraRequest(`/rest/api/3/search?${qs.toString()}`);
-  }
-  const result = raw ? data : { total: data.total, startAt: data.startAt, maxResults: data.maxResults, issues: (data.issues || []).map((issue) => summarizeIssue(issue, includeDescription)) };
+}, async ({ jql, maxResults, nextPageToken, fields, includeDescription, raw }) => {
+  const body = {
+    jql,
+    maxResults,
+    fields: fieldsList(fields, includeDescription).split(',').map((s) => s.trim()).filter(Boolean),
+    ...(nextPageToken !== undefined ? { nextPageToken } : {}),
+  };
+  const data = await jiraRequest('/rest/api/3/search/jql', { method: 'POST', body: JSON.stringify(body) });
+  const result = raw ? data : {
+    maxResults,
+    isLast: data.isLast ?? null,
+    nextPageToken: data.nextPageToken ?? null,
+    issues: (data.issues || []).map((issue) => summarizeIssue(issue, includeDescription)),
+  };
   return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
 });
 
