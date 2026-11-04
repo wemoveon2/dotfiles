@@ -2,7 +2,7 @@
 name: scout
 description: Read-only codebase and context scout that produces reusable Context Packs before implementation
 tools: read, grep, find, ls, bash
-model: openai-codex/gpt-5.6-luna
+model: openai-codex/gpt-6-luna
 maxDepth: 0
 tier: lite
 thinking: low

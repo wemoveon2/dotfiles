@@ -2,7 +2,7 @@
 name: audit
 description: Independent human-style auditor for contract fit, correctness, security, risk, edge cases, and missing validation
 tools: read, grep, find, ls, bash
-model: openai-codex/gpt-5.6-luna
+model: openai-codex/gpt-6-sol
 maxDepth: 0
 tier: flash
 thinking: high

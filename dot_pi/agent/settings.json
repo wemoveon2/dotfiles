@@ -1,19 +1,19 @@
 {
   "lastChangelogVersion": "0.82.1",
   "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-5.6-sol",
+  "defaultModel": "gpt-6-sol",
   "defaultThinkingLevel": "xhigh",
   "flowModelConfig": "efficient",
   "flowModelConfigs": {
     "efficient": {
       "lite": {
-        "primary": "openai-codex/gpt-5.6-luna"
+        "primary": "openai-codex/gpt-6-luna"
       },
       "flash": {
-        "primary": "openai-codex/gpt-5.6-luna"
+        "primary": "openai-codex/gpt-6-luna"
       },
       "full": {
-        "primary": "openai-codex/gpt-5.6-sol"
+        "primary": "openai-codex/gpt-6-sol"
       }
     }
   },

@@ -2,7 +2,7 @@
 name: trace
 description: Bounded read-only verification using targeted evidence
 tools: batch, bash, find, grep, ls, web
-model: openai-codex/gpt-5.6-luna
+model: openai-codex/gpt-6-luna
 maxDepth: 0
 tier: lite
 thinking: low
