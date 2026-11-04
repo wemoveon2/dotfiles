@@ -29,6 +29,7 @@
     "grafana": {
       "transport": "stdio",
       "command": "/Users/alanyu/.pi/agent/bin/run-grafana-mcp",
+      "lifecycle": "eager",
       "env": {
         "GRAFANA_URL": "https://grafana.nebius.dev",
         "GRAFANA_ORG_ID": "1",
