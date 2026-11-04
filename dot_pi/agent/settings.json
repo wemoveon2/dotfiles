@@ -26,7 +26,6 @@
   "extensions": [
     "~/.pi/agent/extensions/agentmemory",
     "~/.pi/agent/extensions/answer.ts",
-    "~/.pi/agent/extensions/auto-review.ts",
     "~/.pi/agent/extensions/claude-rules.ts",
     "~/.pi/agent/extensions/codegraph-priority.ts",
     "~/.pi/agent/extensions/codegraph.ts",
