@@ -31,6 +31,7 @@
     "~/.pi/agent/extensions/codegraph.ts",
     "~/.pi/agent/extensions/confluence",
     "~/.pi/agent/extensions/git-checkpoint.ts",
+    "~/.pi/agent/extensions/verify-on-edit.ts",
     "~/.pi/agent/extensions/plan-mode",
     "~/.pi/agent/extensions/dual-loop-mode.ts",
     "~/.pi/agent/extensions/flow-logging.ts",
