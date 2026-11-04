@@ -15,8 +15,9 @@ Use this skill to turn review findings into a finite, evidence-backed implementa
 4. **One-plan execution gate.** For already-authorized edits, allow one bounded plan maximum. The next action must produce a diff or one discriminating observation. Plan-only build output is a failure; a worker retry is allowed at most once, then the parent edits deterministically or checkpoints. Repeated worker retries are forbidden.
 5. Implement only ledger-required changes. Keep external blockers external; do not “fix” them in the patch.
 6. **Audit once per implementation batch.** Validate the complete batch against the ledger and acceptance criteria. Allow at most two total rework cycles, and require explicit user approval before starting another rework cycle. After approval to continue, narrow to the named blocker; do not reopen scope.
-7. Prefer minimum-sufficient evidence. Do not add provenance, verifier, or tooling unless acceptance criteria require it.
-8. Commit locally only after accepted validation. Never push without immediate, explicit user approval.
+7. **Reset design when findings grow.** If each review cycle uncovers new classes of issues, or fixes accrete background work, reconciliation, polling, cross-component state sync, custom caches/invalidation, duplicate boundary validation, sanitizers, generated mirrors, or helper layers, stop patching symptoms. Freeze the ledger, write the simplest viable fix note, and reopen the design with the user or maintainers/domain reviewers.
+8. Prefer minimum-sufficient evidence. Do not add provenance, verifier, or tooling unless acceptance criteria require it.
+9. Commit locally only after accepted validation. Never push without immediate, explicit user approval.
 
 ## Exact acceptance-ledger schema
 
