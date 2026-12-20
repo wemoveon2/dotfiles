@@ -1,5 +1,8 @@
 install.sh
 
+**/.codegraph
+**/.codegraph/**
+
 {{- /* known_hosts drifts constantly (SDM rotates ports); let SSH manage it. */}}
 .ssh/known_hosts
 .ssh/known_hosts.old
@@ -17,7 +20,14 @@ install.sh
 .pi/agent/agentmemory.log
 .pi/agent/agentmemory.pid
 .pi/agent/agentmemory-stats.json
-.pi/agent/grafana-mcp-token
+.pi/agent/grafana-mcp-token*
+.pi/agent/mcp-auth.json
+.pi/agent/models-store.json
+.pi/agent/harness-runs
+.pi/agent/harness-runs/**
+.pi/agent/tmp
+.pi/agent/tmp/**
+.pi/agent/extensions/guardrails.json
 .pi/agent/mcp-auth
 .pi/agent/mcp-auth/**
 .pi/agent/*.bak*

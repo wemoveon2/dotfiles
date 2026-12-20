@@ -1,3 +1,4 @@
+{{- $agent := joinPath .chezmoi.destDir ".pi" "agent" -}}
 {
   "settings": {
     "toolPrefix": "mcp",
@@ -14,28 +15,36 @@
         "redirectUrl": "http://localhost:3118/callback",
         "scope": "search:read.public search:read.private channels:history groups:history mpim:history im:history channels:read groups:read mpim:read users:read users:read.email files:read"
       },
-      "lifecycle": "eager"
+      "lifecycle": "lazy"
     },
     "credentials": {
       "transport": "stdio",
-      "command": "/Users/alanyu/.pi/agent/mcp-credential-index/server.js",
-      "lifecycle": "eager"
+      "command": "node",
+      "lifecycle": "eager",
+      "args": [
+        {{ joinPath $agent "mcp-credential-index" "server.js" | toJson }}
+      ]
     },
     "atlassian": {
       "transport": "stdio",
-      "command": "/Users/alanyu/.pi/agent/mcp-atlassian/server.js",
-      "lifecycle": "eager"
+      "command": "node",
+      "lifecycle": "eager",
+      "args": [
+        {{ joinPath $agent "mcp-atlassian" "server.js" | toJson }}
+      ]
     },
+{{ if and (ne .chezmoi.os "windows") (stat (joinPath $agent "bin" "run-grafana-mcp")) -}}
     "grafana": {
       "transport": "stdio",
-      "command": "/Users/alanyu/.pi/agent/bin/run-grafana-mcp",
+      "command": {{ joinPath $agent "bin" "run-grafana-mcp" | toJson }},
       "lifecycle": "eager",
       "env": {
         "GRAFANA_URL": "https://grafana.nebius.dev",
         "GRAFANA_ORG_ID": "1",
-        "GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE": "/Users/alanyu/.pi/agent/grafana-mcp-token"
+        "GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE": {{ joinPath $agent "grafana-mcp-token" | toJson }}
       }
     },
+{{ end -}}
     "mcp-server-linkedin": {
       "command": "uvx",
       "args": [

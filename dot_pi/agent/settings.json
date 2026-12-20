@@ -1,19 +1,18 @@
 {
-  "lastChangelogVersion": "0.82.1",
   "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-6-sol",
+  "defaultModel": "gpt-6.2-sol",
   "defaultThinkingLevel": "xhigh",
   "flowModelConfig": "efficient",
   "flowModelConfigs": {
     "efficient": {
       "lite": {
-        "primary": "openai-codex/gpt-6-luna"
+        "primary": "openai-codex/gpt-6.3-astra"
       },
       "flash": {
-        "primary": "openai-codex/gpt-6-luna"
+        "primary": "openai-codex/gpt-6.3-astra"
       },
       "full": {
-        "primary": "openai-codex/gpt-6-sol"
+        "primary": "openai-codex/gpt-6.3-astra"
       }
     }
   },
@@ -24,30 +23,13 @@
     "contextCompression": "aggressive"
   },
   "extensions": [
-    "~/.pi/agent/extensions/agentmemory",
-    "~/.pi/agent/extensions/answer.ts",
-    "~/.pi/agent/extensions/claude-rules.ts",
-    "~/.pi/agent/extensions/codegraph-priority.ts",
-    "~/.pi/agent/extensions/codegraph.ts",
-    "~/.pi/agent/extensions/confluence",
-    "~/.pi/agent/extensions/git-checkpoint.ts",
-    "~/.pi/agent/extensions/verify-on-edit.ts",
-    "~/.pi/agent/extensions/plan-mode",
-    "~/.pi/agent/extensions/dual-loop-mode.ts",
-    "~/.pi/agent/extensions/flow-logging.ts",
-    "~/.pi/agent/extensions/rtk.ts",
-    "~/.pi/agent/extensions/status-line.ts",
-    "~/.pi/agent/extensions/todos.ts",
-    "~/.pi/agent/extensions/total-cost.ts"
-  ],
-  "skills": [
-    "/Users/alanyu/work/claude/skills/retrospective-debugging"
+    "-builtin:mcp"
   ],
   "packages": [
-    "npm:@diegopetrucci/pi-context-inspector",
-    "npm:pi-mcp-extension",
-    "/Users/alanyu/work/pi-agent-flow",
-    "npm:@aliou/pi-guardrails@0.16.0"
+    "npm:@diegopetrucci/pi-context-inspector@0.1.20",
+    "npm:pi-mcp-extension@1.16.16",
+    "npm:pi-agent-flow@2.5.2"
   ],
-  "theme": "dark"
+  "theme": "dark",
+  "tuiMode": "regular"
 }

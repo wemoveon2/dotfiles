@@ -16,7 +16,7 @@ export default function (pi: ExtensionAPI) {
 		}
 
 		const path = event.input.path as string;
-		const isProtected = protectedPaths.some((p) => path.includes(p));
+		const isProtected = protectedPaths.some((p) => path.replaceAll("\\", "/").includes(p));
 
 		if (isProtected) {
 			if (ctx.hasUI) {

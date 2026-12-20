@@ -2,7 +2,7 @@
 name: craft
 description: Report and response craft specialist for concise options, tradeoffs, decisions, and user-facing writeups
 tools: read, grep, find, ls
-model: openai-codex/gpt-6-sol
+model: openai-codex/gpt-6.3-astra
 maxDepth: 0
 tier: full
 thinking: high

@@ -1,7 +1,78 @@
 # dotfiles
 
 Cross-machine development environment managed with [chezmoi](https://chezmoi.io).
-One command sets up a new macOS, Linux, or Windows machine.
+Install just the Pi harness on macOS or Windows, or apply the full environment on macOS or Linux.
+
+## Set up the Pi harness on a new machine
+
+Use this path if you only want Pi, not the shell, SSH, or editor setup. It skips
+all install hooks and encrypted files, so you do **not** need the age key.
+
+### macOS
+
+Install [Homebrew](https://brew.sh/) if needed, then run:
+
+```bash
+brew install git chezmoi node
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0
+git clone https://github.com/wemoveon2/dotfiles.git
+cd dotfiles
+chezmoi --source "$PWD" apply --parent-dirs --exclude=encrypted,scripts "$HOME/.pi/agent"
+```
+
+### Windows (native, no WSL)
+
+In [Windows Terminal](https://aka.ms/terminal), run these in PowerShell:
+
+```powershell
+winget install --exact --id Git.Git
+winget install --exact --id OpenJS.NodeJS.LTS
+winget install --exact --id twpayne.chezmoi
+```
+
+Open a **new** terminal so the commands are on `PATH`. Git for Windows also
+provides Git Bash, which Pi uses for shell commands. Add its `bin` directory to
+`PATH` in this terminal so Flow can find `bash` too:
+
+```powershell
+$gitRoot = Split-Path (Split-Path (Get-Command git.exe).Source)
+$env:Path = "$(Join-Path $gitRoot 'bin');$env:Path"
+npm.cmd install -g --ignore-scripts @earendil-works/pi-coding-agent@1.10.0
+git clone https://github.com/wemoveon2/dotfiles.git
+Set-Location dotfiles
+$source = (Get-Location).Path
+$agent = Join-Path $HOME '.pi/agent'
+chezmoi --source $source apply --parent-dirs --exclude=encrypted,scripts $agent
+```
+
+Use a Node.js version of at least **22.19** on either OS. On Windows, add the same
+Git `bin` directory to your user `PATH` if you want Flow to find Bash in future
+terminals. `.cmd` runs npm and Pi without needing to change PowerShell's script
+execution policy.
+
+### First launch and optional integrations
+
+Run `pi` (`pi.cmd` in PowerShell) from a project directory. On first launch,
+Pi downloads the extension versions pinned in this repo. Then use `/login` to
+connect your provider and `/model` if your account doesn't have the configured
+default model. Run `/mcp` to see optional service connections. Sign-ins, tokens,
+sessions, memory data, and package downloads are kept on each machine.
+
+| If you use… | Set it up on the new machine |
+|---|---|
+| Slack | Run `/mcp:start slack` and complete OAuth when prompted. |
+| Jira / Confluence | Copy `~/.pi/agent/confluence.example.json` to `confluence.json` in the same directory and enter your credentials there. Keep it private. |
+| Grafana | Put a read-only service account token in `~/.pi/agent/grafana-mcp-token`. The read-only Grafana extension uses that file. The separate Grafana MCP server is only configured on Unix if you already have a local `~/.pi/agent/bin/run-grafana-mcp` launcher. |
+| CodeGraph / RTK | Install the respective CLI separately and put it on `PATH`. |
+| Cross-session memory | Run [agentmemory](https://github.com/rohitg00/agentmemory) locally; the extension defaults to `http://localhost:3111`. |
+| LinkedIn MCP | Install `uv` (which provides `uvx`) before starting that server. |
+
+To update, pull changes in the same checkout. Preview them by replacing `apply`
+with `diff` in your platform's chezmoi command above. The preview can include
+local settings, so don't share it without reviewing it. `settings.json` and
+`mcp.json` are managed files: back up or merge your local preferences and server
+entries before applying. Then repeat `apply` and restart Pi. These commands do
+not switch chezmoi's default source checkout.
 
 ## What's synced
 
@@ -21,7 +92,7 @@ One command sets up a new macOS, Linux, or Windows machine.
 Plus install scripts that provision the underlying tools: `brew`/`apt` install of
 git, age, go, rust, pyenv, docker, neovim, lazygit, jump, fzf, VS Code, tmux, etc.
 
-## Install on a new machine
+## Install the full dotfiles (macOS or Linux)
 
 ```bash
 sh -c "$(curl -fsLS https://raw.githubusercontent.com/wemoveon2/dotfiles/master/install.sh)"
@@ -88,7 +159,7 @@ git add -A && git commit -m '...' && git push
 
 ```
 .chezmoitemplates/       # Shared template content (e.g. VS Code config used by both OS paths)
-.chezmoiignore.tmpl      # Per-OS file inclusion rules
+.chezmoiignore.tmpl      # Ignore local runtime files and select OS-specific config
 
 dot_claude/              # → ~/.claude/      (Claude Code config, see README in subsystem)
 dot_pi/                  # → ~/.pi/          (Pi stable config/code; auth/sessions/runtime ignored)
@@ -136,9 +207,7 @@ automated yet — install VS Code manually before first apply, or the extension
 install script will skip silently. VS Code config lands in `~/.config/Code/User/`.
 
 ### Windows
-Not yet wired. The Claude Code config templates will work since they use
-`{{ .chezmoi.homeDir }}`. VS Code Windows path (`%APPDATA%/Code/User/`) would
-need a third destination wrapper file added under chezmoi source.
+Use the Pi-only setup above. The full shell, editor, and app setup is not wired for Windows.
 
 ### Remote SSH servers (e.g. q8)
 Headless servers don't need VS Code or LazyVim. You'd typically run a

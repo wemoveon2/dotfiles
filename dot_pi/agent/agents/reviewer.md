@@ -2,7 +2,7 @@
 name: reviewer
 description: Human-style code review specialist for contract coverage, design quality, security, maintainability, and verification
 tools: read, grep, find, ls, bash
-model: openai-codex/gpt-6-sol
+model: openai-codex/gpt-6.3-astra
 maxDepth: 0
 tier: flash
 thinking: high

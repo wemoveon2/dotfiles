@@ -1,4 +1,4 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -105,7 +105,7 @@ const POLICY = {
   projectScope: envBool("AGENTMEMORY_PI_PROJECT_SCOPE", true),
   requestTimeoutMs: Math.floor(envNumber("AGENTMEMORY_PI_REQUEST_TIMEOUT_MS", 3000)),
   metrics: envBool("AGENTMEMORY_PI_METRICS", true),
-  metricsPath: process.env.AGENTMEMORY_PI_METRICS_PATH || path.join(process.env.HOME || ".", ".pi", "agent", "agentmemory-stats.json"),
+  metricsPath: process.env.AGENTMEMORY_PI_METRICS_PATH || path.join(getAgentDir(), "agentmemory-stats.json"),
 };
 
 type EndpointMetrics = { attempts: number; successes: number; failures: number; latencyMs: number[] };
